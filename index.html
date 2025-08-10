@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>メダルスロット＆ショップ＋ボーナスモード</title>
+<style>
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: #222;
+    color: #eee;
+    margin: 0; padding: 0;
+    overflow-x: hidden;
+    user-select: none;
+    transition: background 1s;
+  }
+  #header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: #111;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 15px;
+    box-sizing: border-box;
+    font-size: 16px;
+    z-index: 1000;
+  }
+  #medal-count {
+    font-weight: bold;
+  }
+  #add-medal-btn, #toggle-shop-btn {
+    padding: 6px 12px;
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background: #06c;
+    color: #eee;
+    user-select: none;
+    transition: background 0.3s;
+  }
+  #add-medal-btn:hover, #toggle-shop-btn:hover {
+    background: #049;
+  }
+
+  #bet-selector {
+    position: fixed;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    grid-template-rows: repeat(3, auto);
+    gap: 8px 12px;
+    z-index: 900;
+    max-width: 90vw;
+    justify-content: center;
+  }
+  #bet-selector button {
+    padding: 10px 14px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    background: #333;
+    color: #eee;
+    transition: background 0.3s;
+    min-width: 70px;
+  }
+  #bet-selector button:hover:not(:disabled) {
+    background: #06c;
+  }
+  #bet-selector button:disabled {
+    background: #555;
+    cursor: not-allowed;
+  }
+
+  #main {
+    margin-top: 50px;
+    text-align: center;
+    position: relative;
+    min-height: calc(100vh - 50px);
+    padding-top: 60px;
+  }
+  #reels {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    font-size: 56px;
+    font-weight: bold;
+    margin: 20px 0 10px 0;
+    height: 80px;
+    user-select: none;
+  }
+  #result {
+    white-space: pre-line;
+    font-size: 18px;
+    margin: 10px 0 50px 0;
+    min-height: 80px;
+    line-height: 1.4;
+  }
+
+  /* 演出エフェクト */
+  .effect {
+    position: fixed;
+    left: 50%;
+    top: 45%;
+    transform: translate(-50%, -50%);
+    font-weight: 900;
+    text-shadow: 0 0 8px #fff, 0 0 15px #f0f, 0 0 25px #f0f;
+    user-select: none;
+    display: none;
+    pointer-events: none;
+    z-index: 1100;
+  }
+  #small-win {
+    font-size: 32px;
+    color: #0f0;
+  }
+  #medium-win {
+    font-size: 40px;
+    color: #0fa;
+  }
+  #big-win {
+    font-size: 48px;
+    color: #0ff;
+  }
+  #mega-win {
+    font-size: 72px;
+    color: #ff69b4;
+  }
+  #special-win {
+    font-size: 64px;
+    color: #ff0;
+    text-shadow: 0 0 10px #ff0, 0 0 30px #ff0, 0 0 50px #ff0;
+  }
+
+  /* ショップ */
+  #shop {
+    position: fixed;
+    left: 0; bottom: 50px; right: 0; top: 50px;
+    background: #333;
+    padding: 20px;
+    color: #eee;
+    display: none;
+    overflow-y: auto;
+    box-sizing: border-box;
+    z-index: 1050;
+  }
+  #shop h2 {
+    margin-top: 0;
+    font-weight: bold;
+  }
+  #shop div {
+    margin: 15px 0;
+  }
+  #shop button.buy-btn {
+    margin-left: 10px;
+    padding: 10px 15px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    background: #0a0;
+    color: #eee;
+    transition: background 0.3s;
+  }
+  #shop button.buy-btn:hover:not(:disabled) {
+    background: #0c0;
+  }
+  #shop button.buy-btn:disabled {
+    background: #555;
+    cursor: not-allowed;
+  }
+
+  /* 東京都の感謝メッセージ */
+  #tokyo-thanks {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    font-weight: 900;
+    color: #ff0;
+    text-shadow: 0 0 20px #ff0, 0 0 40px #ff0, 0 0 60px #ff0;
+    user-select: none;
+    pointer-events: none;
+    z-index: 1200;
+    display: none;
+  }
+
+  /* 背景砂漠 */
+  body.tottori-bg {
+    background: linear-gradient(to bottom, #deb887 0%, #f0e68c 100%);
+  }
+
+  /* スマホ対応でボタン大きめ */
+  @media (max-width: 480px) {
+    #bet-selector button {
+      padding: 14px 18px;
+      font-size: 20px;
+      min-width: 60px;
+    }
+    #reels {
+      font-size: 40px;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+    #result {
+      font-size: 16px;
+      min-height: 60px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <button id="add-medal-btn" title="1メダル追加">メダル +1</button>
+  <div id="medal-count">メダル: 50</div>
+  <button id="toggle-shop-btn">ショップ</button>
+</div>
+
+<div id="main">
+  <div id="reels"></div>
+
+  <div id="result"></div>
+
+  <div id="bet-selector">
+    <button data-bet="1">1</button>
+    <button data-bet="5">5</button>
+    <button data-bet="10">10</button>
+    <button data-bet="25">25</button>
+    <button data-bet="50">50</button>
+    <button data-bet="100">100</button>
+    <button data-bet="500">500</button>
+    <button data-bet="1000">1000</button>
+    <button data-bet="5000">5000</button>
+    <button data-bet="10000">10000</button>
+    <button data-bet="100000">100000</button>
+  </div>
+
+  <div id="shop">
+    <h2>ショップ</h2>
+    <div>
+      城 (1,000,000メダル)
+      <button class="buy-btn" data-item="castle" data-price="1000000">購入</button><br>
+      <small>当たりメダルが10%増加します。</small>
+    </div>
+    <div>
+      鳥取県 (100,000,000メダル)
+      <button class="buy-btn" data-item="tottori" data-price="100000000">購入</button><br>
+      <small>背景が砂漠になります。</small>
+    </div>
+    <div>
+      東京都 (10,000,000,000メダル)
+      <button class="buy-btn" data-item="tokyo" data-price="10000000000">購入</button><br>
+      <small>小池百合子から感謝されます。</small>
+    </div>
+    <div>
+      日本 (1兆メダル)
+      <button class="buy-btn" data-item="japan" data-price="1000000000000">購入</button><br>
+      <small>スロットの数が3から4に増えます。</small>
+    </div>
+  </div>
+
+  <div id="tokyo-thanks">ありがとうございます！</div>
+
+  <div id="special-win" class="effect">激アツ！</div>
+  <div id="mega-win" class="effect">大当たり！</div>
+  <div id="big-win" class="effect">すごい！</div>
+  <div id="medium-win" class="effect">当たり！</div>
+  <div id="small-win" class="effect">チャンス！</div>
+
+</div>
+
+<script>
+(() => {
+  const reelsElem = document.getElementById("reels");
+  const resultElem = document.getElementById("result");
+  const medalCountElem = document.getElementById("medal-count");
+  const addMedalBtn = document.getElementById("add-medal-btn");
+  const toggleShopBtn = document.getElementById("toggle-shop-btn");
+  const shopElem = document.getElementById("shop");
+  const tokyoThanksElem = document.getElementById("tokyo-thanks");
+  const betSelector = document.getElementById("bet-selector");
+  const specialWin = document.getElementById("special-win");
+  const megaWin = document.getElementById("mega-win");
+  const bigWin = document.getElementById("big-win");
+  const mediumWin = document.getElementById("medium-win");
+  const smallWin = document.getElementById("small-win");
+
+  let medals = 50;
+  let currentBet = null;
+  let isPlaying = false;
+  let slotsCount = 3; // スロットリールの数（日本購入で4へ増加）
+  let playsCount = 0;  // 遊んだ回数（ボーナス判定用）
+
+  // アイテム購入状況
+  const itemsBought = {
+    castle: false,
+    tottori: false,
+    tokyo: false,
+    japan: false
+  };
+
+  // スロットの数字候補と確率（確率は合計1000で調整）
+  const slotNumbers = [
+    {num: 0.1, weight: 120},
+    {num: 0.2, weight: 200},
+    {num: 0.5, weight: 250},
+    {num: 1, weight: 280},
+    {num: 2, weight: 90},
+    {num: 5, weight: 50},
+    {num: 10, weight: 5},
+    {num: 50, weight: 5} // 超超低確率
+  ];
+
+  // 合計の重み
+  const totalWeight = slotNumbers.reduce((acc, cur) => acc + cur.weight, 0);
+
+  // 確率に基づく数字抽選関数
+  function getRandomNumber() {
+    let rand = Math.floor(Math.random() * totalWeight);
+    for (const slot of slotNumbers) {
+      if (rand < slot.weight) return slot.num;
+      rand -= slot.weight;
+    }
+    return 1; // 安全用（ほぼ出ない）
+  }
+
+  // メダル表示更新
+  function updateMedalCount() {
+    medalCountElem.textContent = `メダル: ${medals.toLocaleString()}`;
+  }
+
+  // 演出表示関数
+  function showEffect(effectElem, duration = 2000) {
+    effectElem.style.display = "block";
+    setTimeout(() => {
+      effectElem.style.display = "none";
+    }, duration);
+  }
+
+  // 東京都の感謝表示（10秒）
+  function showTokyoThanks() {
+    tokyoThanksElem.style.display = "block";
+    setTimeout(() => {
+      tokyoThanksElem.style.display = "none";
+    }, 10000);
+  }
+
+  // スロット実行
+  function playSlot() {
+    if (isPlaying) return;
+    if (!currentBet) {
+      resultElem.textContent = "掛け金を選んでください。";
+      return;
+    }
+    if (medals < currentBet) {
+      resultElem.textContent = "メダルが足りません。";
+      return;
+    }
+
+    isPlaying = true;
+    medals -= currentBet;
+    updateMedalCount();
+
+    playsCount++;
+
+    // ボーナスモードは20回に一度
+    const isBonus = playsCount % 20 === 0;
+
+    // リールの数字
+    let reelsNumbers;
+    if (isBonus) {
+      reelsNumbers = Array(slotsCount).fill(10);
+    } else {
+      reelsNumbers = [];
+      for (let i = 0; i < slotsCount; i++) {
+        reelsNumbers.push(getRandomNumber());
+      }
+    }
+
+    // 演出：スピン中は数字を素早く変える簡易アニメ
+    let animationCount = 0;
+    const animationLimit = 15;
+    const animationInterval = 40;
+    const animIntervalId = setInterval(() => {
+      const animNums = [];
+      for (let i = 0; i < slotsCount; i++) {
+        animNums.push(slotNumbers[Math.floor(Math.random() * slotNumbers.length)].num);
+      }
+      reelsElem.textContent = animNums.map(n => n.toFixed(1)).join(" | ");
+      animationCount++;
+      if (animationCount >= animationLimit) {
+        clearInterval(animIntervalId);
+        showResult(reelsNumbers, isBonus);
+      }
+    }, animationInterval);
+  }
+
+  // 結果表示＆配当計算
+  function showResult(nums, isBonus) {
+    reelsElem.textContent = nums.map(n => n.toFixed(1)).join(" | ");
+
+    let product = nums.reduce((acc, cur) => acc * cur, 1);
+
+    // 城購入時は配当10%増加
+    if (itemsBought.castle) {
+      product *= 1.1;
+    }
+
+    // 小数点以下を切り上げて整数に
+    product = Math.ceil(product);
+
+    // ボーナスモード演出
+    if (isBonus) {
+      resultElem.textContent = `🎉 ボーナスモード！\n3つとも10の大当たり！配当 ${product}倍！\n${(product * currentBet).toLocaleString()}メダル獲得！`;
+      showEffect(megaWin, 3000);
+    } else {
+      const winnings = product * currentBet;
+      medals += winnings;
+      updateMedalCount();
+
+      let msg = `リール: ${nums.map(n => n.toFixed(1)).join(" | ")}\n配当: ${product}倍\n獲得メダル: ${winnings.toLocaleString()}`;
+
+      resultElem.textContent = msg;
+
+      // 演出分岐
+      if (product >= 100) {
+        showEffect(specialWin, 4000);
+      } else if (product >= 10) {
+        showEffect(megaWin, 3500);
+      } else if (product >= 5) {
+        showEffect(bigWin, 3000);
+      } else if (product >= 2) {
+        showEffect(mediumWin, 2500);
+      } else if (product > 1) {
+        showEffect(smallWin, 2000);
+      }
+    }
+
+    isPlaying = false;
+  }
+
+  // ベットボタン有効/無効制御
+  function updateBetButtons() {
+    for (const btn of betSelector.children) {
+      const betVal = Number(btn.dataset.bet);
+      btn.disabled = betVal > medals || isPlaying || shopElem.style.display === "block";
+    }
+  }
+
+  // ショップの購入ボタン制御
+  function updateShopButtons() {
+    const buyButtons = shopElem.querySelectorAll(".buy-btn");
+    buyButtons.forEach(btn => {
+      const item = btn.dataset.item;
+      const price = Number(btn.dataset.price);
+      btn.disabled = itemsBought[item] || medals < price || isPlaying;
+      btn.textContent = itemsBought[item] ? "購入済" : "購入";
+    });
+  }
+
+  // ショップ表示切替
+  function toggleShop() {
+    if (shopElem.style.display === "block") {
+      shopElem.style.display = "none";
+      betSelector.style.display = "grid";
+      toggleShopBtn.textContent = "ショップ";
+      updateBetButtons();
+    } else {
+      shopElem.style.display = "block";
+      betSelector.style.display = "none";
+      toggleShopBtn.textContent = "スロット";
+      updateShopButtons();
+    }
+  }
+
+  // アイテム効果適用
+  function applyItemEffects(item) {
+    switch (item) {
+      case "tottori":
+        document.body.classList.add("tottori-bg");
+        break;
+      case "tokyo":
+        showTokyoThanks();
+        break;
+      case "japan":
+        slotsCount = 4;
+        break;
+      case "castle":
+        // 配当10%増はshowResult内で処理済み
+        break;
+    }
+  }
+
+  // アイテム購入処理
+  function buyItem(item, price) {
+    if (itemsBought[item]) {
+      alert("すでに購入済みです。");
+      return;
+    }
+    if (medals < price) {
+      alert("メダルが足りません。");
+      return;
+    }
+    medals -= price;
+    itemsBought[item] = true;
+    updateMedalCount();
+    updateShopButtons();
+    applyItemEffects(item);
+  }
+
+  // 初期化
+  function init() {
+    updateMedalCount();
+    updateBetButtons();
+
+    addMedalBtn.onclick = () => {
+      medals++;
+      updateMedalCount();
+      updateBetButtons();
+      updateShopButtons();
+    };
+
+    toggleShopBtn.onclick = () => {
+      toggleShop();
+    };
+
+    betSelector.onclick = (e) => {
+      if (e.target.tagName === "BUTTON" && !e.target.disabled) {
+        currentBet = Number(e.target.dataset.bet);
+        playSlot();
+        updateBetButtons();
+      }
+    };
+
+    shopElem.onclick = (e) => {
+      if (e.target.classList.contains("buy-btn") && !e.target.disabled) {
+        const item = e.target.dataset.item;
+        const price = Number(e.target.dataset.price);
+        buyItem(item, price);
+      }
+    };
+  }
+
+  window.onload = init;
+})();
+</script>
+
+</body>
+</html>
